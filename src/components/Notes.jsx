@@ -10,39 +10,39 @@ function Notes() {
   const [error, setError] = useState('')
   const [notes, setNotes] = useState([])
   const titleRef = useRef(null)
-  
-  const [form, setForm] = useState(() =>{
-     const savedDraft = localStorage.getItem('draft')
+
+  const [form, setForm] = useState(() => {
+    const savedDraft = localStorage.getItem('draft')
 
     return savedDraft
-    ? JSON.parse(savedDraft)
-    : { title: '', body: '' }
+      ? JSON.parse(savedDraft)
+      : { title: '', body: '' }
   })
 
 
-    useEffect(() => {
-      let ignore = false
-      async function loadNotes() {
-        try {
-                  const res = await fetch(API_URL + '/notes')
-                  if (!res.ok) {
-                    throw new Error('The server answered ' + res.status)
-                  }
-                  const data = await res.json()
-                  if (!ignore) setNotes(data)
-                } catch (err) {
-                  if (!ignore) setError(err.message)
-              }
-                if (!ignore) setLoading(false)
-            }
-         
-            loadNotes()
-            return () => {
-                    ignore = true
-                  }
-          }, [])
+  useEffect(() => {
+    let ignore = false
+    async function loadNotes() {
+      try {
+        const res = await fetch(API_URL + '/notes')
+        if (!res.ok) {
+          throw new Error('The server answered ' + res.status)
+        }
+        const data = await res.json()
+        if (!ignore) setNotes(data)
+      } catch (err) {
+        if (!ignore) setError(err.message)
+      }
+      if (!ignore) setLoading(false)
+    }
 
-// time out / save to drafts
+    loadNotes()
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  // time out / save to drafts
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -50,11 +50,11 @@ function Notes() {
       console.log('draft saved:', form.title)
     }, 1000)
     return () => clearTimeout(id)
-    
+
   }, [form])
 
-  
- const filteredNotes = useMemo(() => {
+
+  const filteredNotes = useMemo(() => {
     console.log('filtering')
     return notes.filter((note) =>
       note.title.toLowerCase().includes(search.toLowerCase())
@@ -71,6 +71,8 @@ function Notes() {
       [name]: value,
     })
   }
+
+  
 
   async function handleSubmit(e) {
     event.preventDefault()
@@ -89,26 +91,35 @@ function Notes() {
     }
 
     try {
-            const res = await fetch(API_URL + '/notes', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ title, body }),
-            })
-            if (!res.ok) {
-              throw new Error('The server answered ' + res.status)
-            }
-            const newNote = await res.json()
-            setNotes([...notes, newNote])
-            setForm({ title: '', body: '' })
-            titleRef.current.focus()
-          } catch (err) {
-            setError(err.message)
-          }
+      const res = await fetch(API_URL + '/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, body }),
+      })
+      if (!res.ok) {
+        throw new Error('The server answered ' + res.status)
+      }
+      const newNote = await res.json()
+      setNotes([...notes, newNote])
+      setForm({ title: '', body: '' })
+      titleRef.current.focus()
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
- const handleDelete = useCallback((id) => {
-    setNotes(notes.filter((note) => note.id !== id))
- }, [notes])
+  const handleDelete = useCallback(async (id) => {
+    const res = await fetch(API_URL + '/notes/' + id, {
+      method: 'DELETE',
+    })
+  
+    if (!res.ok) {
+      setError('The server answered ' + res.status)
+      return
+    }
+  
+    setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
+  }, [])
 
   return (
     <div className="grid min-h-screen grid-cols-[420px_1fr]">
@@ -136,7 +147,7 @@ function Notes() {
           </p>
 
           <input
-          
+
             ref={titleRef}
             name="title"
             placeholder="Title"
@@ -183,8 +194,8 @@ function Notes() {
 
         {loading && <p className="text-lg text-[#949494]">Loading notes...</p>}
         {error && <p className="text-lg text-[#b83f45]">{error}</p>}
-        {!loading && !error && visibleNotes.length === 0 && (
-           <p className="text-lg text-[#949494]">No notes found</p>
+        {!loading && !error && filteredNotes.length === 0 && (
+          <p className="text-lg text-[#949494]">No notes found</p>
         )}
       </section>
     </div>
