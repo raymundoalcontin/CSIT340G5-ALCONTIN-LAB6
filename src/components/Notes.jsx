@@ -6,6 +6,8 @@ const API_URL = import.meta.env.VITE_API_URL
 
 function Notes() {
   const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [notes, setNotes] = useState([])
   const titleRef = useRef(null)
   
@@ -19,13 +21,25 @@ function Notes() {
 
 
     useEffect(() => {
+      let ignore = false
       async function loadNotes() {
-              const res = await fetch(API_URL + '/notes')
-              const data = await res.json()
-              setNotes(data)
+        try {
+                  const res = await fetch(API_URL + '/notes')
+                  if (!res.ok) {
+                    throw new Error('The server answered ' + res.status)
+                  }
+                  const data = await res.json()
+                  if (!ignore) setNotes(data)
+                } catch (err) {
+                  if (!ignore) setError(err.message)
+              }
+                if (!ignore) setLoading(false)
             }
          
             loadNotes()
+            return () => {
+                    ignore = true
+                  }
           }, [])
 
 // time out / save to drafts
@@ -159,8 +173,10 @@ function Notes() {
           ))}
         </ul>
 
-        {filteredNotes.length === 0 && (
-          <p className="text-lg text-[#949494]">No notes found</p>
+        {loading && <p className="text-lg text-[#949494]">Loading notes...</p>}
+        {error && <p className="text-lg text-[#b83f45]">{error}</p>}
+        {!loading && !error && visibleNotes.length === 0 && (
+           <p className="text-lg text-[#949494]">No notes found</p>
         )}
       </section>
     </div>
